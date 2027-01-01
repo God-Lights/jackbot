@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "jackbot",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-17",
+  "observability": { "enabled": true },
+  "triggers": { "crons": ["* * * * *"] },
+  // database_id 없이 두면 첫 배포 때 이 이름으로 자동 생성되고 이후 계속 연결된다.
+  "d1_databases": [{ "binding": "DB", "database_name": "jackbot-db", "migrations_dir": "migrations" }],
+  "vars": {
+    // KBO robots.txt는 사전 승인 없는 자동 수집을 금지한다. 멈추려면 "off"로 바꾼다.
+    "KBO_CRAWL": "on",
+    "JOIN_GUILD": "1588517102388514919",
+    "JOIN_CHANNEL": "1588520070185877586"
+  },
+  "ai": { "binding": "AI" }
+  // 시크릿: DISCORD_PUBLIC_KEY, DISCORD_TOKEN, DISCORD_CLIENT_SECRET
+}
