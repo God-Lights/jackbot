@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "jackbot",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-17",
+  "observability": { "enabled": true },
+  "triggers": { "crons": ["* * * * *"] },
+  // database_id 없이 두면 첫 배포 때 자동 생성되고 이후 배포에서 계속 연결된다.
+  "d1_databases": [{ "binding": "DB", "migrations_dir": "migrations" }],
+  "ai": { "binding": "AI" }
+  // 시크릿: DISCORD_PUBLIC_KEY, DISCORD_TOKEN
+}
