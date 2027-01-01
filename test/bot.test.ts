@@ -235,6 +235,10 @@ describe("KBO 수집", () => {
     expect(parseGame(rawGame({ GAME_STATE_SC: "2", GAME_INN_NO: 7, GAME_TB_SC: "B" }))).toMatchObject({ status: "live", inning: "7회말" });
     expect(parseGame(rawGame({ GAME_STATE_SC: "3", T_SCORE_CN: "5", B_SCORE_CN: "3" }))).toMatchObject({ status: "final", away_score: 5, home_score: 3 });
     expect(parseGame(rawGame({ GAME_STATE_SC: "4", CANCEL_SC_ID: "1", CANCEL_SC_NM: "우천취소" }))).toMatchObject({ status: "cancelled", note: "우천취소" });
+    // 2026년 실제 응답: 11회 무승부(5/5), 폭염취소(8/8), 개막 전 예정(2027/3/28)
+    expect(parseGame(rawGame({ GAME_STATE_SC: "3", T_SCORE_CN: "7", B_SCORE_CN: "7", GAME_INN_NO: 11, GAME_TB_SC: "B" }))).toMatchObject({ status: "final", away_score: 7, home_score: 7 });
+    expect(parseGame(rawGame({ GAME_STATE_SC: "4", CANCEL_SC_ID: "9", CANCEL_SC_NM: "폭염취소" }))).toMatchObject({ status: "cancelled", away_score: null });
+    expect(parseGame(rawGame({ GAME_INN_NO: null, GAME_TB_SC: null }))).toMatchObject({ status: "scheduled", inning: null });
     expect(() => parseGame(rawGame({ GAME_STATE_SC: "3", T_SCORE_CN: "" }))).toThrow();
     expect(() => parseGame(rawGame({ GAME_STATE_SC: undefined }))).toThrow();
   });

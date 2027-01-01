@@ -20,9 +20,17 @@
 - 적중자가 없으면 판돈은 서버 잭팟에 쌓인다.
 - 무승부, 취소, 3일 넘게 결과가 없는 경기는 환불한다.
 
+## 가입 인증
+
+배포 주소에 접속해 디스코드로 신청하면 `JOIN_CHANNEL`에 승인과 거절 버튼이 달린 메시지가 올라온다. 승인하면 `JOIN_GUILD`에 바로 추가되고, `/설정 인증역할`을 정해 두면 역할도 준다.
+
+- 버튼은 관리자, 서버 관리, 역할 관리, 멤버 추방, 멤버 타임아웃 권한 중 하나가 있어야 누를 수 있다.
+- 거절되면 24시간 뒤, 7일 동안 처리되지 않으면 바로 다시 신청할 수 있다.
+- 공개 초대 링크로 들어온 사람은 승인을 거치지 않는다. 승인을 필수로 하려면 초대 링크를 없애거나, 인증 역할이 있어야 채널이 보이게 설정한다.
+
 ## 설치
 
-1. [Discord 개발자 포털](https://discord.com/developers/applications)에서 앱을 만들고 Public Key와 Bot Token을 확인한다. `/요약`을 쓰려면 Bot 탭에서 Message Content Intent를 켠다.
+1. [Discord 개발자 포털](https://discord.com/developers/applications)에서 앱을 만들고 Public Key, Bot Token, Client Secret(OAuth2 탭)을 확인한다. `/요약`을 쓰려면 Bot 탭에서 Message Content Intent를 켠다.
 2. 배포하고 시크릿을 넣는다. D1은 첫 배포 때 자동으로 만들어진다.
 
    ```bash
@@ -31,10 +39,11 @@
    npm run deploy
    npx wrangler secret put DISCORD_PUBLIC_KEY
    npx wrangler secret put DISCORD_TOKEN
+   npx wrangler secret put DISCORD_CLIENT_SECRET
    ```
 
-3. 개발자 포털의 Interactions Endpoint URL에 배포된 주소(`https://jackbot.<계정>.workers.dev`)를 넣는다.
-4. 앱의 Installation 탭에서 `bot`, `applications.commands` 범위로 서버에 초대한다. 필요한 권한: View Channels, Send Messages, Embed Links, Read Message History, Manage Messages, Manage Roles, Create Private Threads, Send Messages in Threads, Manage Threads.
+3. 개발자 포털의 Interactions Endpoint URL에 배포된 주소(`https://jackbot.<계정>.workers.dev`)를 넣는다. OAuth2 탭의 Redirects에는 같은 주소 뒤에 `/callback`을 붙여 넣는다.
+4. 앱의 Installation 탭에서 `bot`, `applications.commands` 범위로 서버에 초대한다. 필요한 권한: View Channels, Create Invite, Send Messages, Embed Links, Read Message History, Manage Messages, Manage Roles, Create Private Threads, Send Messages in Threads, Manage Threads.
 5. 1분 안에 명령어가 자동 등록된다. 서버에서 `/설정 야구채널`을 실행하면 경기일 오전 10시 이후 예측판이, 경기 후 결과가 올라온다.
 
 ## 개발
@@ -44,6 +53,6 @@ npm test
 npm run typecheck
 ```
 
-KBO 수집은 기본으로 꺼져 있다. 사이트의 robots.txt가 전체 경로의 자동 수집을 막고 "사전 승인 없이 자동 수집·크롤링·복제하는 행위를 금지"한다고 밝히고 있어서다. 승인을 받으면 `wrangler.jsonc`의 `KBO_CRAWL`을 `on`으로 바꾼다. 꺼져 있으면 `/예측`에 경기가 나오지 않는다. 필드 해석은 실제 응답으로 검증하지 않았다.
+KBO 수집은 `wrangler.jsonc`의 `KBO_CRAWL`로 켜고 끈다. 사이트의 robots.txt는 사전 승인 없는 자동 수집을 금지하고 있으므로, 요청이 오면 `off`로 바꿔 멈춘다.
 
 KBO 데이터는 `src/kbo.ts`에서 공식 사이트의 경기 목록 요청으로 가져온다. 경기가 있는 날은 5분, 없는 날은 1시간 간격이다. 응답 형식이 바뀌면 정산하지 않고 로그에 오류를 남긴다.

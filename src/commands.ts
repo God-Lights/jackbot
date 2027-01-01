@@ -3,6 +3,7 @@ import * as admin from "./admin";
 import * as ai from "./ai";
 import * as eco from "./economy";
 import * as games from "./games";
+import { joinButton } from "./join";
 import * as misc from "./misc";
 import * as predict from "./predict";
 
@@ -61,6 +62,7 @@ export const COMMANDS: Command[] = [
     group: "관리", name: "설정", description: "봇 설정", perm: MANAGE_GUILD, run: admin.settings,
     options: [
       { type: 1, name: "야구채널", description: "예측판과 결과를 올릴 채널 (비우면 해제)", options: [textChannel("채널", "채널", optional)] },
+      { type: 1, name: "인증역할", description: "가입 승인 때 줄 역할 (비우면 해제)", options: [role("역할", "역할", optional)] },
       { type: 1, name: "티켓담당", description: "문의에 호출할 역할 (비우면 해제)", options: [role("역할", "역할", optional)] },
     ],
   },
@@ -88,6 +90,7 @@ export const COMPONENTS: Record<string, Handler> = {
   stake: predict.stakeModal,
   role: admin.roleButton,
   ticket: admin.ticketButton,
+  join: joinButton,
 };
 
 export const commandPayload = () =>

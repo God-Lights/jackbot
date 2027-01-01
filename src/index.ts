@@ -1,5 +1,6 @@
 import { COMMANDS, COMPONENTS, registerCommands } from "./commands";
 import { Ctx, Env, errorText, Interaction, Response_, verify, whisper } from "./discord";
+import { expireJoins, site } from "./join";
 import { sendReminders } from "./misc";
 import { syncKbo } from "./predict";
 
@@ -21,7 +22,8 @@ export async function dispatch(env: Env, exec: Pick<ExecutionContext, "waitUntil
 
 export default {
   async fetch(req, env, exec) {
-    if (req.method !== "POST") return new Response("jackbot");
+    if (req.method === "GET") return site(req, env);
+    if (req.method !== "POST") return new Response(null, { status: 405 });
     const raw = await req.text();
     if (!(await verify(env, req, raw))) return new Response("invalid signature", { status: 401 });
     return Response.json(await dispatch(env, exec, JSON.parse(raw)));
@@ -30,7 +32,7 @@ export default {
   async scheduled(event, env) {
     const now = event.scheduledTime;
     // 하나가 실패해도 나머지는 진행한다.
-    for (const job of [() => registerCommands(env), () => sendReminders(env, now), () => syncKbo(env, now)]) {
+    for (const job of [() => registerCommands(env), () => sendReminders(env, now), () => expireJoins(env, now), () => syncKbo(env, now)]) {
       try {
         await job();
       } catch (e) {

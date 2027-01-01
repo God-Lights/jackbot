@@ -5,6 +5,10 @@ export interface Env {
   DISCORD_TOKEN: string;
   /** "on"일 때만 KBO 사이트에 요청한다. */
   KBO_CRAWL?: string;
+  DISCORD_CLIENT_SECRET: string;
+  /** 가입 인증을 받는 서버와 신청이 올라갈 채널. */
+  JOIN_GUILD: string;
+  JOIN_CHANNEL: string;
 }
 
 export interface Option {
@@ -20,7 +24,7 @@ export interface Interaction {
   application_id: string;
   guild_id?: string;
   channel_id?: string;
-  member?: { user: { id: string; username: string }; roles: string[] };
+  member?: { user: { id: string; username: string }; roles: string[]; permissions?: string };
   data?: {
     name?: string;
     options?: Option[];
@@ -105,6 +109,23 @@ export class Ctx {
     };
     this.exec.waitUntil(run());
     return { type: 5, data: ephemeral ? { flags: EPHEMERAL } : {} };
+  }
+
+  /** 버튼이 달린 메시지를 나중에 수정한다. 실패하면 메시지는 두고 누른 사람에게만 알린다. */
+  deferUpdate(work: () => Promise<Message>): Response_ {
+    const hook = `/webhooks/${this.i.application_id}/${this.i.token}`;
+    const run = async () => {
+      let msg: Message;
+      try {
+        msg = await work();
+      } catch (e) {
+        await rest(this.env, "POST", hook, { content: errorText(e), flags: EPHEMERAL });
+        return;
+      }
+      await rest(this.env, "PATCH", `${hook}/messages/@original`, { allowed_mentions: { parse: [] }, ...msg });
+    };
+    this.exec.waitUntil(run());
+    return { type: 6 };
   }
 }
 

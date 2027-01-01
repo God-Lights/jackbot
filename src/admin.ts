@@ -5,12 +5,14 @@ export async function settings(c: Ctx) {
   const [col, value, label] =
     sub === "야구채널"
       ? ["baseball_channel", c.str("채널") ?? null, "야구 알림 채널"]
-      : ["staff_role", c.str("역할") ?? null, "티켓 담당 역할"];
+      : sub === "인증역할"
+        ? ["verified_role", c.str("역할") ?? null, "인증 역할"]
+        : ["staff_role", c.str("역할") ?? null, "티켓 담당 역할"];
   await c.db
     .prepare(`INSERT INTO guild_settings (guild, ${col}) VALUES (?1, ?2) ON CONFLICT (guild) DO UPDATE SET ${col} = ?2`)
     .bind(c.guild, value)
     .run();
-  const shown = value && (col === "staff_role" ? `<@&${value}>` : `<#${value}>`);
+  const shown = value && (col === "baseball_channel" ? `<#${value}>` : `<@&${value}>`);
   return whisper(`${label}: ${shown ?? "해제"}`);
 }
 
