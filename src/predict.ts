@@ -245,7 +245,7 @@ export async function syncKbo(env: Env, now: number) {
     .all<{ date: string }>();
   const dates = new Set(results.map((r) => r.date));
   if (minute === 0) dates.add(today).add(kstDate(now, 1));
-  for (const d of dates) {
+  for (const d of env.KBO_CRAWL === "on" ? dates : []) {
     try {
       await saveGames(db, await fetchGames(d));
     } catch (e) {

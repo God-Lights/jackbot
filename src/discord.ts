@@ -3,6 +3,8 @@ export interface Env {
   AI: Ai;
   DISCORD_PUBLIC_KEY: string;
   DISCORD_TOKEN: string;
+  /** "on"일 때만 KBO 사이트에 요청한다. */
+  KBO_CRAWL?: string;
 }
 
 export interface Option {

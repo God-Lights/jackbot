@@ -238,13 +238,16 @@ describe("KBO 수집", () => {
     expect(() => parseGame(rawGame({ GAME_STATE_SC: "3", T_SCORE_CN: "" }))).toThrow();
     expect(() => parseGame(rawGame({ GAME_STATE_SC: undefined }))).toThrow();
   });
-  it("cron이 수집하고 예측판을 하루 한 번만 올린다", async () => {
+  it("켰을 때만 수집하고 예측판을 하루 한 번만 올린다", async () => {
     await act("a", { data: { name: "설정", options: [{ name: "야구채널", options: [{ name: "채널", value: "ch" }] }] } });
     const now = kstMs("20260401", "11:00");
     const f = vi.spyOn(globalThis, "fetch").mockImplementation(async (u) =>
       String(u).includes("koreabaseball") ? Response.json({ game: [rawGame()] }) : Response.json({ id: "m" }));
     await syncKbo(env, now);
-    await syncKbo(env, now + 300_000);
+    expect(f).not.toHaveBeenCalled();
+    const on = { ...env, DB: db, KBO_CRAWL: "on" };
+    await syncKbo(on, now);
+    await syncKbo(on, now + 300_000);
     const posts = f.mock.calls.filter(([u]) => String(u).includes("/channels/ch/messages"));
     expect(posts.length).toBe(1);
   });
