@@ -5,8 +5,8 @@
   "compatibility_date": "2026-12-17",
   "observability": { "enabled": true },
   "triggers": { "crons": ["* * * * *"] },
-  // database_id 없이 두면 첫 배포 때 자동 생성되고 이후 배포에서 계속 연결된다.
-  "d1_databases": [{ "binding": "DB", "migrations_dir": "migrations" }],
+  // database_id 없이 두면 첫 배포 때 이 이름으로 자동 생성되고 이후 계속 연결된다.
+  "d1_databases": [{ "binding": "DB", "database_name": "jackbot-db", "migrations_dir": "migrations" }],
   "vars": {
     // KBO robots.txt는 사전 승인 없는 자동 수집을 금지한다. 멈추려면 "off"로 바꾼다.
     "KBO_CRAWL": "on",

@@ -31,17 +31,17 @@
 ## 설치
 
 1. [Discord 개발자 포털](https://discord.com/developers/applications)에서 앱을 만들고 Public Key, Bot Token, Client Secret(OAuth2 탭)을 확인한다. `/요약`을 쓰려면 Bot 탭에서 Message Content Intent를 켠다.
-2. 배포하고 시크릿을 넣는다. D1은 첫 배포 때 자동으로 만들어진다.
+2. GitHub 저장소의 Settings > Secrets and variables > Actions에 시크릿을 등록한다.
 
-   ```bash
-   npm ci
-   npx wrangler login
-   npm run deploy
-   npx wrangler secret put DISCORD_PUBLIC_KEY
-   npx wrangler secret put DISCORD_TOKEN
-   npx wrangler secret put DISCORD_CLIENT_SECRET
-   ```
+   | 이름 | 값 |
+   |---|---|
+   | `CLOUDFLARE_API_TOKEN` | Cloudflare API 토큰. "Edit Cloudflare Workers" 템플릿에 Account > D1 > Edit 권한을 추가해 만든다 |
+   | `CLOUDFLARE_ACCOUNT_ID` | 배포할 Cloudflare 계정 ID |
+   | `DISCORD_PUBLIC_KEY` | Public Key |
+   | `DISCORD_TOKEN` | Bot Token |
+   | `DISCORD_CLIENT_SECRET` | Client Secret |
 
+   `main`에 푸시하면 테스트 후 자동 배포된다. Actions 탭에서 "배포"를 수동 실행해도 된다. D1은 첫 배포 때 자동으로 만들어지고, 시크릿은 배포할 때마다 Worker에 반영된다.
 3. 개발자 포털의 Interactions Endpoint URL에 배포된 주소(`https://jackbot.<계정>.workers.dev`)를 넣는다. OAuth2 탭의 Redirects에는 같은 주소 뒤에 `/callback`을 붙여 넣는다.
 4. 앱의 Installation 탭에서 `bot`, `applications.commands` 범위로 서버에 초대한다. 필요한 권한: View Channels, Create Invite, Send Messages, Embed Links, Read Message History, Manage Messages, Manage Roles, Create Private Threads, Send Messages in Threads, Manage Threads.
 5. 1분 안에 명령어가 자동 등록된다. 서버에서 `/설정 야구채널`을 실행하면 경기일 오전 10시 이후 예측판이, 경기 후 결과가 올라온다.
