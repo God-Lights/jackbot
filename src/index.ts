@@ -22,7 +22,7 @@ export async function dispatch(env: Env, exec: Pick<ExecutionContext, "waitUntil
 
 export default {
   async fetch(req, env, exec) {
-    if (req.method === "GET") return site(req, env);
+    if (req.method === "GET" || new URL(req.url).pathname === "/join") return site(req, env);
     if (req.method !== "POST") return new Response(null, { status: 405 });
     const raw = await req.text();
     if (!(await verify(env, req, raw))) return new Response("invalid signature", { status: 401 });

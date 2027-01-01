@@ -1,5 +1,5 @@
 import { button, Ctx, embed, Env, rest, RestError, row, send, Style, UserError, whisper } from "./discord";
-import { page } from "./page";
+import { NOTE_MAX, page } from "./page";
 
 const DAY = 86400_000;
 /** Discord OAuth 토큰 수명과 같다. */
@@ -11,6 +11,7 @@ interface Request_ {
   id: string;
   status: string;
   token: string | null;
+  note: string;
   updated_at: number;
 }
 
@@ -44,20 +45,32 @@ async function appId(env: Env): Promise<string> {
   return id;
 }
 
-const COOKIE = "__Host-state";
-const redirect = (url: string, cookie?: string) =>
+const redirect = (url: string, cookies: string[] = []) =>
   new Response(null, {
-    status: 302,
-    headers: { location: url, "cache-control": "no-store", ...(cookie ? { "set-cookie": cookie } : {}) },
+    status: 303,
+    headers: [["location", url], ["cache-control", "no-store"], ...cookies.map((c) => ["set-cookie", c] as [string, string])],
   });
-const setCookie = (value: string, age: number) =>
-  `${COOKIE}=${value}; Path=/; Max-Age=${age}; HttpOnly; Secure; SameSite=Lax`;
+// 로그인하고 돌아올 때까지 state와 자기소개를 이 브라우저에만 보관한다.
+const setCookie = (name: string, value: string, age: number) =>
+  `__Host-${name}=${encodeURIComponent(value)}; Path=/; Max-Age=${age}; HttpOnly; Secure; SameSite=Lax`;
+const getCookie = (req: Request, name: string) => {
+  const v = new RegExp(`(?:^|; )__Host-${name}=([^;]*)`).exec(req.headers.get("cookie") ?? "")?.[1];
+  try {
+    return v && decodeURIComponent(v);
+  } catch {
+    return undefined;
+  }
+};
+const cleanNote = (s: unknown) =>
+  typeof s === "string" ? [...s.replace(/\s+/g, " ").trim()].slice(0, NOTE_MAX).join("") : "";
+/** 링크나 서식으로 승인자를 속이지 못하게 그대로 보이게 한다. */
+const plain = (s: string) => s.replace(/[\\*_~`|[\]()<>#:-]/g, "\\$&");
 
 export async function site(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
   try {
     if (url.pathname === "/") return page("home");
-    if (url.pathname === "/join") return await start(url, env);
+    if (url.pathname === "/join") return await start(req, url, env);
     if (url.pathname === "/callback") return await callback(req, url, env);
     const id = /^\/status\/([\w-]{36})$/.exec(url.pathname)?.[1];
     if (id) {
@@ -71,7 +84,11 @@ export async function site(req: Request, env: Env): Promise<Response> {
   }
 }
 
-async function start(url: URL, env: Env) {
+async function start(req: Request, url: URL, env: Env) {
+  if (req.method !== "POST") return redirect(`${url.origin}/`);
+  if (req.headers.get("origin") !== url.origin) return page("retry", {}, 400);
+  const note = cleanNote((await req.formData()).get("note"));
+  if (!note) return page("home", {}, 400);
   const state = crypto.randomUUID();
   const q = new URLSearchParams({
     client_id: await appId(env),
@@ -80,15 +97,15 @@ async function start(url: URL, env: Env) {
     scope: "identify guilds.join",
     state,
   });
-  return redirect(`https://discord.com/oauth2/authorize?${q}`, setCookie(state, 600));
+  return redirect(`https://discord.com/oauth2/authorize?${q}`, [setCookie("state", state, 600), setCookie("note", note, 600)]);
 }
 
 async function callback(req: Request, url: URL, env: Env) {
   const state = url.searchParams.get("state");
   const code = url.searchParams.get("code");
-  const cookie = new RegExp(`${COOKIE}=([\\w-]+)`).exec(req.headers.get("cookie") ?? "")?.[1];
+  const note = cleanNote(getCookie(req, "note"));
   // 인증 창에서 취소했거나, 이 브라우저가 시작한 요청이 아니다.
-  if (!code || !state || state !== cookie) return page("retry", {}, 400);
+  if (!code || !state || !note || state !== getCookie(req, "state")) return page("retry", {}, 400);
 
   const res = await fetch("https://discord.com/api/v10/oauth2/token", {
     method: "POST",
@@ -112,8 +129,8 @@ async function callback(req: Request, url: URL, env: Env) {
   });
   if (!me.ok) throw new Error(`users/@me ${me.status}`);
   const user = (await me.json()) as Applicant;
-  const id = await apply(env, user, token.access_token);
-  return redirect(`${url.origin}/status/${id}`, setCookie("", 0));
+  const id = await apply(env, user, token.access_token, note);
+  return redirect(`${url.origin}/status/${id}`, [setCookie("state", "", 0), setCookie("note", "", 0)]);
 }
 
 interface Applicant {
@@ -133,7 +150,7 @@ const isMember = (env: Env, user: string) =>
   );
 
 /** 신청을 저장하고 승인 채널에 올린다. 이미 처리 중이거나 거절 직후면 기존 신청을 돌려준다. */
-export async function apply(env: Env, user: Applicant, accessToken: string): Promise<string> {
+export async function apply(env: Env, user: Applicant, accessToken: string, note: string): Promise<string> {
   const now = Date.now();
   const db = env.DB;
   const member = await isMember(env, user.id);
@@ -141,12 +158,12 @@ export async function apply(env: Env, user: Applicant, accessToken: string): Pro
   const id = crypto.randomUUID();
   const created = await db
     .prepare(
-      `INSERT INTO join_requests (user, id, status, token, updated_at) VALUES (?1, ?2, 'pending', ?3, ?4)
-       ON CONFLICT (user) DO UPDATE SET id = ?2, status = 'pending', token = ?3, updated_at = ?4
+      `INSERT INTO join_requests (user, id, status, token, updated_at, note) VALUES (?1, ?2, 'pending', ?3, ?4, ?7)
+       ON CONFLICT (user) DO UPDATE SET id = ?2, status = 'pending', token = ?3, updated_at = ?4, note = ?7
        WHERE status = 'expired' OR (status = 'approved' AND ?5 = 0) OR (status = 'rejected' AND updated_at < ?6)
        RETURNING id`,
     )
-    .bind(user.id, id, sealed, now, member ? 1 : 0, now - REAPPLY)
+    .bind(user.id, id, sealed, now, member ? 1 : 0, now - REAPPLY, note)
     .first<{ id: string }>();
   if (!created) {
     const old = await db.prepare("SELECT id FROM join_requests WHERE user = ?").bind(user.id).first<{ id: string }>();
@@ -163,6 +180,7 @@ export async function apply(env: Env, user: Applicant, accessToken: string): Pro
             "서버 가입 신청",
             [
               `<@${user.id}>`,
+              `누구인지: **${plain(note)}**`,
               `아이디 ${name(user.username)}${user.global_name ? ` / 이름 ${name(user.global_name)}` : ""}`,
               `계정 생성 <t:${birth}:D> (<t:${birth}:R>)`,
               ...(member ? ["이미 서버에 들어와 있음"] : []),
@@ -204,7 +222,7 @@ export function joinButton(c: Ctx, [action, id]: string[]) {
         .bind(status, Date.now(), id)
         .run();
     const done = (title: string, text: string) => ({
-      embeds: [embed(title, `<@${r.user}>\n${text}\n처리 <@${c.user}>`, `ID ${r.user}`)],
+      embeds: [embed(title, `<@${r.user}>\n${r.note ? `누구인지: **${plain(r.note)}**\n` : ""}${text}\n처리 <@${c.user}>`, `ID ${r.user}`)],
       components: [],
     });
 

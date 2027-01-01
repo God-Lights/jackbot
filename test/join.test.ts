@@ -33,10 +33,12 @@ beforeEach(async () => {
 afterEach(() => vi.restoreAllMocks());
 
 const get = (path: string, cookie = "") => site(new Request(`https://x${path}`, { headers: { cookie } }), env);
-const applyOnce = async () => {
-  const s = await get("/join");
+const submit = (note: string, origin = "https://x") =>
+  site(new Request("https://x/join", { method: "POST", headers: { origin }, body: new URLSearchParams({ note }) }), env);
+const applyOnce = async (note = "민수 친구") => {
+  const s = await submit(note);
   const state = new URL(s.headers.get("location")!).searchParams.get("state")!;
-  const r = await get(`/callback?code=c&state=${state}`, `__Host-state=${state}`);
+  const r = await get(`/callback?code=c&state=${state}`, s.headers.getSetCookie().map((c) => c.split(";")[0]).join("; "));
   return new URL(r.headers.get("location")!).pathname.split("/").pop()!;
 };
 const press = async (custom_id: string, permissions = String(1 << 5), guild_id = "g") => {
@@ -99,6 +101,22 @@ it("추가에 실패하면 다시 누를 수 있다", async () => {
   failAdd = 0;
   await press(`join:yes:${id}`);
   expect((await row()).status).toBe("approved");
+});
+it("누구인지가 신청과 처리 메시지에 남고 서식은 무력화된다", async () => {
+  const id = await applyOnce("  민수   친구 [여기](https://evil.example) ");
+  const text = JSON.parse(posts()[0]!.body).embeds[0].description;
+  expect(text).toContain("민수 친구");
+  expect(text).not.toContain("[여기](");
+  await press(`join:yes:${id}`);
+  expect(calls.find((c) => c.method === "PATCH")!.body).toContain("민수 친구");
+});
+it("빈 입력과 다른 사이트에서 온 전송을 거부한다", async () => {
+  expect((await submit("   ")).status).toBe(400);
+  expect((await submit("a", "https://evil.example")).status).toBe(400);
+  expect((await get("/join")).headers.get("location")).toBe("https://x/");
+  const s = await submit("가".repeat(300));
+  expect(decodeURIComponent(s.headers.getSetCookie()[1]!.split(";")[0]!.split("=")[1]!).length).toBe(100);
+  expect((await get("/callback?code=c&state=a", "__Host-state=a")).status).toBe(400);
 });
 it("state가 다르면 거부하고 7일이 지나면 만료한다", async () => {
   expect((await get("/callback?code=c&state=a", "__Host-state=b")).status).toBe(400);
